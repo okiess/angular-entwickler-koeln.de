@@ -1,217 +1,168 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Impressum - Oliver Kießler | Angular Entwickler Köln</title>
-    <meta name="description" content="Impressum von Oliver Kießler – Angular Entwickler aus Köln. Angaben gemäß § 5 TMG.">
-    <meta name="robots" content="index, follow">
-    <link rel="canonical" href="https://angular-entwickler-koeln.de/impressum.html">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://angular-entwickler-koeln.de/impressum.html">
-    <meta property="og:title" content="Impressum - Oliver Kießler | Angular Entwickler Köln">
-    <meta property="og:description" content="Impressum von Oliver Kießler – Angular Entwickler aus Köln.">
-    <meta property="og:locale" content="de_DE">
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="Impressum - Oliver Kießler | Angular Entwickler Köln">
-    <meta name="twitter:description" content="Impressum von Oliver Kießler – Angular Entwickler aus Köln.">
-    <link rel="icon" href="https://angular-entwickler-koeln.de/favicon1.ico" type="image/x-icon">
-    <meta name="theme-color" content="#c62828">
-    
-    <style>
-        :root {
-            --primary: #c62828;
-            --primary-dark: #8e0000;
-            --secondary: #ff8f00;
-            --bg: #0f172a;
-            --surface: rgba(255, 255, 255, 0.05);
-            --border: rgba(255, 255, 255, 0.1);
-            --text-muted: #64748b;
-        }
-        
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Impressum - Oliver Kießler | Angular Entwickler Köln</title>
+<meta name="description" content="Impressum von Oliver Kießler – Angular Entwickler aus Köln. Angaben gemäß § 5 TMG.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://angular-entwickler-koeln.de/impressum.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://angular-entwickler-koeln.de/impressum.html">
+<meta property="og:title" content="Impressum - Oliver Kießler | Angular Entwickler Köln">
+<meta property="og:description" content="Impressum von Oliver Kießler – Angular Entwickler aus Köln.">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Impressum - Oliver Kießler | Angular Entwickler Köln">
+<meta name="twitter:description" content="Impressum von Oliver Kießler – Angular Entwickler aus Köln.">
+<link rel="icon" href="https://angular-entwickler-koeln.de/favicon1.ico" type="image/x-icon">
+<meta name="theme-color" content="#FAF6F1">
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background: var(--bg);
-            color: white;
-            min-height: 100vh;
-            padding: 1.5rem;
-            line-height: 1.6;
-        }
-        
-        .grid-bg {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-image: 
-                linear-gradient(rgba(198, 40, 40, 0.1) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(198, 40, 40, 0.1) 1px, transparent 1px);
-            background-size: 50px 50px;
-            z-index: -1;
-        }
-
-        .container {
-            background: var(--surface);
-            backdrop-filter: blur(20px);
-            border: 1px solid var(--border);
-            border-radius: 24px;
-            padding: 2rem;
-            max-width: 48rem;
-            margin: 0 auto;
-            position: relative;
-        }
-
-        h1 {
-            font-size: 2.5rem;
-            font-weight: 700;
-            background: linear-gradient(135deg, white, #e2e8f0);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            margin-bottom: 2rem;
-        }
-
-        h2 {
-            font-size: 1.5rem;
-            font-weight: 600;
-            color: var(--secondary);
-            margin-top: 2rem;
-            margin-bottom: 1rem;
-        }
-
-        p {
-            color: #cbd5e1;
-            margin-bottom: 1rem;
-            font-size: 1rem;
-            line-height: 1.75;
-        }
-        
-        a {
-            color: var(--secondary);
-            text-decoration: none;
-            transition: color 0.3s ease;
-        }
-        
-        a:hover {
-            color: white;
-        }
-
-        .back-btn {
-            display: inline-block;
-            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-            color: white;
-            font-weight: 600;
-            padding: 1rem 2rem;
-            border-radius: 50px;
-            text-decoration: none;
-            font-size: 1rem;
-            transition: all 0.3s ease;
-            margin-top: 2rem;
-            position: relative;
-            overflow: hidden;
-        }
-        
-        .back-btn::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-            transition: left 0.6s ease;
-        }
-        
-        .back-btn:hover::before {
-            left: 100%;
-        }
-
-        .back-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 40px rgba(198, 40, 40, 0.3);
-        }
-
-        .footer {
-            margin-top: 2rem;
-            padding-top: 1rem;
-            border-top: 1px solid var(--border);
-        }
-
-        @media (min-width: 768px) {
-            .container {
-                padding: 3rem;
-            }
-
-            h1 {
-                font-size: 3rem;
-            }
-        }
-    </style>
+<style>
+  :root {
+    --bg: #FAF6F1;
+    --card: #ffffff;
+    --line: #E7DED4;
+    --ink: #17130F;
+    --body: #574E46;
+    --muted: #8A7F76;
+    --accent: #E24E23;
+    --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 48px 24px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .glow {
+    position: fixed;
+    border-radius: 999px;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .glow-a {
+    top: -180px; right: -140px; width: 460px; height: 460px;
+    background: radial-gradient(circle, rgba(226,78,35,0.14), rgba(226,78,35,0) 70%);
+  }
+  .glow-b {
+    bottom: -200px; left: -160px; width: 480px; height: 480px;
+    background: radial-gradient(circle, rgba(226,78,35,0.10), rgba(226,78,35,0) 70%);
+  }
+  .container {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 40px 44px;
+    max-width: 720px;
+    margin: 0 auto;
+    box-shadow: 0 24px 60px rgba(23,19,15,0.06);
+  }
+  h1 {
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    color: var(--ink);
+    margin-bottom: 28px;
+  }
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    margin-top: 28px;
+    margin-bottom: 12px;
+  }
+  p {
+    color: var(--body);
+    margin-bottom: 14px;
+    font-size: 15px;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { color: #B93B16; }
+  .back-btn {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    padding: 14px 28px;
+    border-radius: 10px;
+    text-decoration: none;
+    font-size: 14.5px;
+    margin-top: 28px;
+    transition: background 0.15s ease;
+    box-shadow: 0 10px 24px rgba(226,78,35,0.22);
+  }
+  .back-btn:hover { background: #C63F19; color: #fff; }
+  .footer { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+  @media (max-width: 640px) {
+    body { padding: 32px 16px; }
+    .container { padding: 28px 22px; }
+    h1 { font-size: 28px; }
+  }
+</style>
 </head>
 <body>
-    <div class="grid-bg"></div>
-    
-    <div class="container">
-        <h1>Impressum</h1>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
 
-        <h2>Angaben gemäß § 5 TMG</h2>
-        <p>
-            Oliver Kießler<br>
-            Sterrenhofweg 31<br>
-            50858 Köln
-        </p>
+  <div class="container">
+    <h1>Impressum</h1>
 
-        <h2>Kontakt</h2>
-        <p>
-            Telefon: +49 (0) 221 95490120<br>
-            <span class="email">e-Mail:
-            <script type="text/javascript">
-                var CodedArray=[109, 97, 105, 108, 64, 111, 108, 105, 118, 101, 114, 45, 107, 105, 101, 115, 115, 108, 101, 114, 46, 100, 101];
-                var encryptedEmail=''
-                for (var i=0; i<CodedArray.length; i++)
-                encryptedEmail+=String.fromCharCode(CodedArray[i])
-                document.write('<a href="mailto:')
-                document.write(encryptedEmail)
-                document.write('">')
-                document.write(encryptedEmail)
-                document.write('</a>')
-            </script>
-            </span>
-        </p>
+    <h2>Angaben gemäß § 5 TMG</h2>
+    <p>
+      Oliver Kießler<br>
+      Sterrenhofweg 31<br>
+      50858 Köln
+    </p>
 
-        <h2>Umsatzsteuer-ID</h2>
-        <p>
-            Umsatzsteuer-Identifikationsnummer gemäß § 27 a Umsatzsteuergesetz:<br>
-            DE814670789
-        </p>
+    <h2>Kontakt</h2>
+    <p>
+      Telefon: +49 (0) 221 95490120<br>
+      <span class="email">e-Mail:
+      <script type="text/javascript">
+        var CodedArray=[109, 97, 105, 108, 64, 111, 108, 105, 118, 101, 114, 45, 107, 105, 101, 115, 115, 108, 101, 114, 46, 100, 101];
+        var encryptedEmail=''
+        for (var i=0; i<CodedArray.length; i++)
+        encryptedEmail+=String.fromCharCode(CodedArray[i])
+        document.write('<a href="mailto:')
+        document.write(encryptedEmail)
+        document.write('">')
+        document.write(encryptedEmail)
+        document.write('</a>')
+      </script>
+      </span>
+    </p>
 
-        <h2>Redaktionell verantwortlich</h2>
-        <p>
-            Oliver Kießler<br>
-            Sterrenhofweg 31<br>
-            50858 Köln
-        </p>
+    <h2>Umsatzsteuer-ID</h2>
+    <p>
+      Umsatzsteuer-Identifikationsnummer gemäß § 27 a Umsatzsteuergesetz:<br>
+      DE814670789
+    </p>
 
-        <h2>Streitschlichtung</h2>
-        <p>
-            Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit:
-            https://ec.europa.eu/consumers/odr/. Unsere E-Mail-Adresse finden Sie oben im Impressum.
-        </p>
-        <p>
-            Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer
-            Verbraucherschlichtungsstelle teilzunehmen.
-        </p>
+    <h2>Redaktionell verantwortlich</h2>
+    <p>
+      Oliver Kießler<br>
+      Sterrenhofweg 31<br>
+      50858 Köln
+    </p>
 
-        <div class="footer">
-            <a href="https://angular-entwickler-koeln.de/" class="back-btn">Zurück zur Startseite</a>
-        </div>
+    <h2>Streitschlichtung</h2>
+    <p>
+      Die Europäische Kommission stellt eine Plattform zur Online-Streitbeilegung (OS) bereit:
+      https://ec.europa.eu/consumers/odr/. Unsere E-Mail-Adresse finden Sie oben im Impressum.
+    </p>
+    <p>
+      Wir sind nicht bereit oder verpflichtet, an Streitbeilegungsverfahren vor einer
+      Verbraucherschlichtungsstelle teilzunehmen.
+    </p>
+
+    <div class="footer">
+      <a href="https://angular-entwickler-koeln.de/" class="back-btn">Zurück zur Startseite</a>
     </div>
+  </div>
 </body>
 </html>
