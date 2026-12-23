@@ -1,9 +1,9 @@
 import { DroneRenderer } from './drone-renderer.js';
 import { createBody, stepBody } from './flight.js';
 import { planJourney, sampleJourney } from './journey.js';
-import { clamp, damping, lerpAll } from './math.js';
+import { clamp, damping, lerpAll, smoothstep } from './math.js';
 import { PagePainter } from './page-painter.js';
-import { agentPose, planSwarm } from './swarm.js';
+import { agentPose, celebrationAt, planSwarm } from './swarm.js';
 
 const MAX_PIXEL_RATIO = 2;
 const SLOW_FRAME_SECONDS = 1 / 40;
@@ -15,6 +15,7 @@ const ATTENTION_MS = 2500;
 const HELD_SCALE = 0.7;
 const LEAD_SCALE = 1.5;
 const LOOK_DOWN = [0, -1];
+const LOOK_AHEAD = [0, 0];
 
 const centerY = ({ top, height }) => top + height / 2 + window.scrollY;
 
@@ -26,6 +27,7 @@ class DronePilot {
     this.painter = new PagePainter(document.querySelector('[data-refracted]'));
     this.stationElements = [...document.querySelectorAll('[data-gaze]')];
     this.taskElements = [...document.querySelectorAll('[data-task]')];
+    this.poster = document.querySelector('[data-poster]');
     this.leadIndex = this.taskElements.findIndex((element) => element.dataset.task === 'lead');
     this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.pointer = { x: 0, y: 0, movedAt: -Infinity };
@@ -155,7 +157,7 @@ class DronePilot {
       const pose = this.poseFor(this.leadIndex, station);
       const isWorking = this.swarm.elapsed < this.swarmPlan.recallAt;
       if (isWorking) {
-        return { ...pose, size: this.agentSize * LEAD_SCALE, gaze: LOOK_DOWN };
+        return { ...pose, size: this.agentSize * LEAD_SCALE, gaze: this.swarmGaze() };
       }
     }
     if (this.held) {
@@ -188,18 +190,29 @@ class DronePilot {
 
     this.swarm.elapsed += delta;
     if (!isInView) this.swarm.elapsed = Math.max(this.swarm.elapsed, this.swarmPlan.recallAt);
+    this.toggle(this.poster, 'is-complete', this.celebration() > 0);
     if (this.swarm.elapsed >= this.swarmPlan.endAt) this.endSwarm();
   }
 
   endSwarm() {
     this.swarm = null;
     this.agents = [];
-    this.taskElements.forEach((element) => this.markScanned(element, false));
+    this.taskElements.forEach((element) => this.toggle(element, 'is-scanned', false));
+    if (this.poster) this.toggle(this.poster, 'is-complete', false);
   }
 
-  markScanned(element, isScanned) {
-    if (element.classList.contains('is-scanned') === isScanned) return;
-    element.classList.toggle('is-scanned', isScanned);
+  celebration() {
+    return this.swarm ? celebrationAt(this.swarmPlan, this.swarm.elapsed) : 0;
+  }
+
+  /** Agents watch their word while reading and look up at the visitor to celebrate. */
+  swarmGaze() {
+    return this.celebration() > 0 ? LOOK_AHEAD : LOOK_DOWN;
+  }
+
+  toggle(element, className, isActive) {
+    if (element.classList.contains(className) === isActive) return;
+    element.classList.toggle(className, isActive);
     this.repaintForTransition();
   }
 
@@ -207,7 +220,7 @@ class DronePilot {
   poseFor(index, home) {
     const documentHome = { x: home.x, y: home.y + window.scrollY };
     const pose = agentPose(this.swarmPlan, index, this.swarm.elapsed, documentHome);
-    this.markScanned(this.taskElements[index], pose.isDone);
+    this.toggle(this.taskElements[index], 'is-scanned', pose.isDone);
     return { ...pose, y: pose.y - window.scrollY };
   }
 
@@ -216,7 +229,7 @@ class DronePilot {
     this.agents = this.agents.map((agent, index) => {
       if (index === this.leadIndex) return agent;
       const pose = this.poseFor(index, this.lead);
-      const target = { ...pose, size: this.agentSize * pose.scale, gaze: LOOK_DOWN };
+      const target = { ...pose, size: this.agentSize * pose.scale, gaze: this.swarmGaze() };
       return stepBody(agent, target, delta, 7);
     });
   }
@@ -250,6 +263,7 @@ class DronePilot {
     return {
       ...body,
       bounce: this.bounce,
+      spin: smoothstep(this.celebration()) * Math.PI * 2,
       openness: this.blink(now + index * 700) * (1 - body.landed * 0.45),
       beamBottom: job ? job.y + job.height * 1.04 - window.scrollY : body.y,
     };

@@ -180,7 +180,7 @@ export class DroneRenderer {
     const base = multiply(
       rotationZ(drone.roll),
       rotationX(REST_PITCH * (1 - drone.landed * 0.5) + drone.pitch - gazeY * 0.22),
-      rotationY(gazeX * 0.55),
+      rotationY(gazeX * 0.55 + drone.spin),
     );
     const power = 1 - drone.landed;
 

@@ -215,7 +215,7 @@ a { color: inherit; }
   letter-spacing: var(--tracking, -0.02em);
   font-stretch: var(--stretch);
   white-space: nowrap;
-  transition: color 0.25s ease;
+  transition: color 0.25s ease, text-shadow 0.35s ease;
 }
 /* Sizes are 100 divided by the measured line width in em, so each line fills the poster. */
 .skill { --wide: 10.8; }
@@ -227,6 +227,8 @@ a { color: inherit; }
 .is-wide { --stretch: 112.5%; }
 .is-expanded { --stretch: 125%; }
 .skill:hover, .skill.is-scanned { color: var(--magenta-light); }
+/* All words light up together once the swarm has read the last one. */
+.is-complete .skill { color: #fff; text-shadow: 0 0 0.16em rgb(255 92 173 / 0.55); }
 .skills .station { --size: clamp(150px, 18vw, 380px); left: 58%; top: calc(var(--section) + var(--slant) - 4.4vw); }
 
 /* ---------- Facts ---------- */

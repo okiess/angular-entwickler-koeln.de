@@ -10,7 +10,7 @@ import { planJourney, sampleJourney } from '../assets/js/journey.js';
 import {
   damping, multiply, rotationX, rotationY, rotationZ, smoothstep, translation,
 } from '../assets/js/math.js';
-import { agentPose, planSwarm } from '../assets/js/swarm.js';
+import { agentPose, celebrationAt, planSwarm } from '../assets/js/swarm.js';
 
 const isClose = (actual, expected, tolerance = 1e-9) =>
   assert.ok(Math.abs(actual - expected) < tolerance, `${actual} is not close to ${expected}`);
@@ -105,6 +105,19 @@ test('agents launch from the lead, read their word in parallel and return', () =
   const recalled = agentPose(plan, 0, plan.recallAt, home);
   assert.deepEqual([recalled.x, recalled.y, recalled.scale, recalled.isDone], [10, 20, 1, false]);
   assert.equal(agentPose(plan, 0, plan.endAt, home).scale, 0);
+});
+
+test('all agents celebrate together after the last word and before the recall', () => {
+  const plan = planSwarm([word(0, 400), word(500, 900)]);
+  assert.ok(plan.jobs.every(({ finishAt }) => finishAt < plan.celebrateAt));
+  assert.equal(celebrationAt(plan, plan.celebrateAt - 0.01), 0);
+  assert.equal(celebrationAt(plan, plan.recallAt), 0);
+
+  const middle = (plan.celebrateAt + plan.recallAt) / 2;
+  isClose(celebrationAt(plan, middle), 0.5);
+  const heights = [0, 1].map((index) => agentPose(plan, index, middle, home).y);
+  assert.equal(heights[0], heights[1]);
+  assert.ok(heights[0] < agentPose(plan, 0, plan.celebrateAt, home).y);
 });
 
 test('a flying drone leans into its direction and settles at the target', () => {
