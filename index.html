@@ -47,7 +47,7 @@
 
 <link rel="preload" href="assets/fonts/hubot-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/site.css">
-<script type="module" src="assets/js/crystal.js"></script>
+<script type="module" src="assets/js/drone.js"></script>
 
 <script type="application/ld+json">
 {
@@ -80,7 +80,7 @@
           <a class="button" href="https://oliver-kiessler.de/de/index.html" target="_blank" rel="me">Portfolio entdecken</a>
           <a class="quiet-link" href="https://www.linkedin.com/in/okiess/" rel="me">LinkedIn</a>
         </div>
-        <span class="station" data-cut="brilliant" aria-hidden="true"></span>
+        <span class="station" data-gaze="-0.35 0.25" aria-hidden="true"></span>
       </section>
 
       <section class="section statement">
@@ -96,22 +96,23 @@
           Ich arbeite deutschlandweit remote und übernehme eigenständig Aufträge oder
           unterstütze Sie als Teammitglied mit technischer Expertise und langjähriger Erfahrung.
         </p>
-        <span class="station" data-cut="octahedron" aria-hidden="true"></span>
+        <span class="station" data-gaze="-0.8 0" aria-hidden="true"></span>
       </section>
 
       <section class="section skills">
         <div class="measure">
           <ul class="display skill-poster" role="list">
-            <li class="skill is-expanded" data-pick-up="cube">Angular</li>
-            <li class="skill is-condensed" data-pick-up="octahedron">TypeScript<span class="station" data-cut="cuboctahedron" aria-hidden="true"></span></li>
-            <li class="skill is-condensed" data-pick-up="rhombic">Node.js</li>
-            <li class="skill is-expanded" data-pick-up="cuboctahedron">AWS</li>
-            <li class="skill is-normal" data-pick-up="brilliant">KI/LLM</li>
-            <li class="skill is-wide" data-pick-up="shard">Agentic Coding<span class="station" data-cut="shard" aria-hidden="true"></span></li>
-            <li class="skill is-condensed" data-pick-up="truncated">DevOps</li>
-            <li class="skill is-expanded" data-pick-up="chamfered">Java<span class="station" data-cut="chamfered" aria-hidden="true"></span></li>
+            <li class="skill is-expanded" data-pick-up data-task>Angular</li>
+            <li class="skill is-condensed" data-pick-up data-task>TypeScript</li>
+            <li class="skill is-condensed" data-pick-up data-task>Node.js</li>
+            <li class="skill is-expanded" data-pick-up data-task>AWS</li>
+            <li class="skill is-normal" data-pick-up data-task>KI/LLM</li>
+            <li class="skill is-wide" data-pick-up data-task="lead">Agentic Coding</li>
+            <li class="skill is-condensed" data-pick-up data-task>DevOps</li>
+            <li class="skill is-expanded" data-pick-up data-task>Java</li>
           </ul>
         </div>
+        <span class="station" data-gaze="-0.4 -0.7" data-focus=".skill-poster" aria-hidden="true"></span>
       </section>
 
       <section class="section facts-section">
@@ -122,15 +123,15 @@
             <div class="fact"><div class="display fact-value">Ex-CTO</div><div class="fact-label">Team-Lead Erfahrung</div></div>
           </div>
         </div>
-        <span class="station" data-cut="rhombic" aria-hidden="true"></span>
+        <span class="station" data-gaze="-0.5 0.5" aria-hidden="true"></span>
       </section>
     </main>
 
     <footer class="section finale">
       <div class="measure">
-        <a class="display portfolio-link" data-pick-up="octahedron" href="https://oliver-kiessler.de/de/index.html" target="_blank" rel="me" itemprop="url">
+        <a class="display portfolio-link" data-pick-up href="https://oliver-kiessler.de/de/index.html" target="_blank" rel="me" itemprop="url">
           <span class="portfolio-line">Portfolio</span>
-          <span class="portfolio-line">entdecken <span class="arrow" aria-hidden="true"></span></span>
+          <span class="portfolio-line">entdecken <span class="arrow-pad"><span class="arrow" aria-hidden="true"></span><span class="station" data-gaze="-0.3 0" data-landing aria-hidden="true"></span></span></span>
         </a>
       </div>
       <nav class="footer">
@@ -138,10 +139,9 @@
         <a class="quiet-link" href="impressum.html">Impressum</a>
         <a class="quiet-link" href="datenschutz.html">Datenschutz</a>
       </nav>
-      <span class="station" data-cut="truncated" aria-hidden="true"></span>
     </footer>
   </div>
 
-  <canvas class="crystal" data-crystal aria-hidden="true"></canvas>
+  <canvas class="drone" data-drone aria-hidden="true"></canvas>
 </body>
 </html>

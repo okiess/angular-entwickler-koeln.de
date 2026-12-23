@@ -12,7 +12,7 @@ const STRETCH_KEYWORDS = {
 };
 
 /**
- * Redraws the visible part of the page onto a 2D canvas. The crystal uses that
+ * Redraws the visible part of the page onto a 2D canvas. The drone's lens uses that
  * canvas as the scenery behind it, which is why it bends the real page content.
  */
 export class PagePainter {
@@ -55,6 +55,7 @@ export class PagePainter {
     this.items.push({
       ...this.toDocumentBox(rect),
       element,
+      color: isImage ? null : style.backgroundColor,
       image: isImage ? element : null,
       imagePosition: style.objectPosition.split(' ').map((value) => parseFloat(value) / 100),
       polygon: parseClipPolygon(style.clipPath, rect.width, rect.height),
@@ -91,6 +92,14 @@ export class PagePainter {
       if (item.text) this.paintWord(item);
       else this.paintBox(item);
     }
+  }
+
+  /** Background colour at a document position as [r, g, b] from 0 to 1. */
+  colorAt(x, y) {
+    const box = this.items.findLast((item) => item.color
+      && x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height);
+    const channels = (box?.color ?? this.pageColor).match(/[\d.]+/g).slice(0, 3);
+    return channels.map((channel) => channel / 255);
   }
 
   paintBox({ x, y, width, height, element, image, imagePosition, polygon }) {

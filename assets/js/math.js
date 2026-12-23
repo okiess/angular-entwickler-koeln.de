@@ -1,4 +1,4 @@
-/** Small pure helpers shared by the crystal modules. */
+/** Small pure helpers shared by the drone modules. Matrices are column-major 4x4 arrays. */
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -11,18 +11,33 @@ export const smoothstep = (amount) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Frame-rate independent smoothing factor: `rate` is the share covered per second (exponential). */
+/** Frame-rate independent smoothing factor: higher rates follow the target faster. */
 export const damping = (rate, deltaSeconds) => 1 - Math.exp(-rate * deltaSeconds);
 
-/** Rotates a vector around the y axis (yaw), then the x axis (pitch), then the z axis (roll). */
-export const rotate = ([x, y, z], { yaw, pitch, roll }) => {
-  const x1 = x * Math.cos(yaw) + z * Math.sin(yaw);
-  const z1 = -x * Math.sin(yaw) + z * Math.cos(yaw);
-  const y2 = y * Math.cos(pitch) - z1 * Math.sin(pitch);
-  const z2 = y * Math.sin(pitch) + z1 * Math.cos(pitch);
-  return [
-    x1 * Math.cos(roll) - y2 * Math.sin(roll),
-    x1 * Math.sin(roll) + y2 * Math.cos(roll),
-    z2,
-  ];
+export const translation = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+
+export const rotationX = (angle) => {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1];
 };
+
+export const rotationY = (angle) => {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1];
+};
+
+export const rotationZ = (angle) => {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+};
+
+const multiplyPair = (a, b) =>
+  Array.from({ length: 16 }, (_, index) => {
+    const row = index % 4;
+    const column = index - row;
+    return a[row] * b[column] + a[row + 4] * b[column + 1]
+      + a[row + 8] * b[column + 2] + a[row + 12] * b[column + 3];
+  });
+
+/** Combines matrices; the last one is applied to a point first. */
+export const multiply = (...matrices) => matrices.reduce(multiplyPair);

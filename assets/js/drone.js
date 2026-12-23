@@ -1,0 +1,275 @@
+import { DroneRenderer } from './drone-renderer.js';
+import { createBody, stepBody } from './flight.js';
+import { planJourney, sampleJourney } from './journey.js';
+import { clamp, damping, lerpAll } from './math.js';
+import { PagePainter } from './page-painter.js';
+import { agentPose, planSwarm } from './swarm.js';
+
+const MAX_PIXEL_RATIO = 2;
+const SLOW_FRAME_SECONDS = 1 / 40;
+/** Repaint the scenery this long after a colour change, so transitions show up in the lens. */
+const REPAINT_MS = 450;
+/** The eye follows the mouse this long after it last moved. */
+const ATTENTION_MS = 2500;
+/** Slightly smaller under the pointer, so the word it is held over stays readable. */
+const HELD_SCALE = 0.7;
+const LEAD_SCALE = 1.5;
+const LOOK_DOWN = [0, -1];
+
+const centerY = ({ top, height }) => top + height / 2 + window.scrollY;
+
+/** Flies the lead drone along its stations and splits it into a swarm at the skills. */
+class DronePilot {
+  constructor(canvas, renderer) {
+    this.canvas = canvas;
+    this.renderer = renderer;
+    this.painter = new PagePainter(document.querySelector('[data-refracted]'));
+    this.stationElements = [...document.querySelectorAll('[data-gaze]')];
+    this.taskElements = [...document.querySelectorAll('[data-task]')];
+    this.leadIndex = this.taskElements.findIndex((element) => element.dataset.task === 'lead');
+    this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.pointer = { x: 0, y: 0, movedAt: -Infinity };
+    this.held = null;
+    this.lead = null;
+    this.agents = [];
+    this.swarm = null;
+    this.isSwarmReady = true;
+    this.bounce = [0, 0, 0];
+    this.slowFrames = 0;
+    this.repaintUntil = 0;
+    this.paintedScroll = null;
+  }
+
+  start() {
+    this.layout();
+    this.listen();
+    this.canvas.classList.add('is-ready');
+    this.schedule();
+  }
+
+  listen() {
+    const relayout = () => {
+      this.layout();
+      this.schedule();
+    };
+    new ResizeObserver(relayout).observe(document.body);
+    window.addEventListener('resize', relayout);
+    window.addEventListener('scroll', () => this.schedule(), { passive: true });
+    this.motion.addEventListener('change', () => {
+      this.endSwarm();
+      relayout();
+    });
+    window.addEventListener('pointermove', (event) => this.onPointerMove(event), { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { this.held = null; });
+    for (const image of document.images) {
+      image.addEventListener('load', () => this.repaintForTransition());
+    }
+    document.addEventListener('focusin', () => this.repaintForTransition());
+    document.addEventListener('focusout', () => this.repaintForTransition());
+  }
+
+  layout() {
+    this.painter.measure();
+    this.paintedScroll = null;
+    const stations = this.stationElements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      const y = centerY(rect);
+      const focused = element.dataset.focus && document.querySelector(element.dataset.focus);
+      return {
+        x: rect.left + rect.width / 2 + window.scrollX,
+        y,
+        focusY: focused ? centerY(focused.getBoundingClientRect()) : y,
+        size: rect.width,
+        gaze: element.dataset.gaze.split(' ').map(Number),
+        landed: 'landing' in element.dataset ? 1 : 0,
+        dip: Number(getComputedStyle(element).getPropertyValue('--dip')),
+      };
+    });
+    this.journey = planJourney(stations, window.innerHeight, document.documentElement.scrollHeight);
+    this.agentSize = clamp(window.innerWidth * 0.085, 58, 150);
+
+    if (this.taskElements.length > 0) {
+      this.swarmPlan = planSwarm(this.taskElements.map((element) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return { x: left + window.scrollX, y: top + window.scrollY, width, height };
+      }));
+    }
+    this.renderer.resize(
+      this.painter.width, this.painter.height, Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
+    );
+  }
+
+  onPointerMove(event) {
+    if (event.pointerType !== 'mouse' || this.motion.matches) return;
+    this.pointer = { x: event.clientX, y: event.clientY, movedAt: performance.now() };
+    const zone = event.target instanceof Element ? event.target.closest('[data-pick-up]') : null;
+    if (zone !== this.held) this.repaintForTransition();
+    this.held = zone;
+  }
+
+  repaintForTransition() {
+    this.repaintUntil = performance.now() + REPAINT_MS;
+    this.schedule();
+  }
+
+  schedule() {
+    this.frame ??= requestAnimationFrame((now) => {
+      this.frame = null;
+      this.tick(now);
+    });
+  }
+
+  tick(now) {
+    const delta = Math.min((now - (this.lastFrame ?? now)) / 1000, 0.1);
+    this.lastFrame = now;
+    if (this.motion.matches) this.holdStill();
+    else this.animate(delta, now);
+    this.draw(delta, now);
+    if (!this.motion.matches || now < this.repaintUntil) this.schedule();
+  }
+
+  /** Reduced motion: the drone stays at its first station and scrolls with the page. */
+  holdStill() {
+    const { x, y, size, gaze } = this.journey[0];
+    this.lead = createBody({ x, y: y - window.scrollY, size, gaze });
+    this.agents = [];
+  }
+
+  animate(delta, now) {
+    this.adaptQuality(delta);
+    this.updateSwarm(delta);
+    const target = this.findLeadTarget(now);
+    this.lead ??= createBody({ ...target, y: target.y - window.innerHeight * 0.5, size: 0 });
+    this.lead = stepBody(this.lead, target, delta, this.held ? 8 : 5.5);
+    this.animateAgents(delta);
+  }
+
+  findLeadTarget(now) {
+    const sample = sampleJourney(this.journey, window.scrollY);
+    const sway = Math.sin(now * 0.0011) * sample.size * 0.02 * (1 - sample.landed);
+    const station = { ...sample, y: sample.y - window.scrollY + sway };
+    const isWatchingPointer = now - this.pointer.movedAt < ATTENTION_MS;
+    const gaze = isWatchingPointer ? this.gazeAtPointer() : sample.gaze;
+
+    if (this.swarm) {
+      const pose = this.poseFor(this.leadIndex, station);
+      const isWorking = this.swarm.elapsed < this.swarmPlan.recallAt;
+      if (isWorking) {
+        return { ...pose, size: this.agentSize * LEAD_SCALE, gaze: LOOK_DOWN };
+      }
+    }
+    if (this.held) {
+      const { x, y } = this.pointer;
+      return { x, y, size: sample.size * HELD_SCALE, gaze: [0, 0] };
+    }
+    return { ...station, gaze };
+  }
+
+  gazeAtPointer() {
+    const { x, y } = this.lead ?? this.pointer;
+    const reach = window.innerWidth * 0.35;
+    return [clamp((this.pointer.x - x) / reach, -1, 1), clamp((y - this.pointer.y) / reach, -1, 1)];
+  }
+
+  /** The swarm starts once per visit, as soon as "Agentic Coding" is well in view. */
+  updateSwarm(delta) {
+    if (!this.swarmPlan) return;
+    const lead = this.swarmPlan.jobs[this.leadIndex];
+    const height = (lead.y + lead.height / 2 - window.scrollY) / window.innerHeight;
+    const isInView = height > 0.12 && height < 0.86;
+    if (height < -0.4 || height > 1.4) this.isSwarmReady = true;
+
+    if (!this.swarm && this.isSwarmReady && isInView) {
+      this.swarm = { elapsed: 0 };
+      this.isSwarmReady = false;
+      this.agents = this.taskElements.map(() => createBody({ ...this.lead, size: 0 }));
+    }
+    if (!this.swarm) return;
+
+    this.swarm.elapsed += delta;
+    if (!isInView) this.swarm.elapsed = Math.max(this.swarm.elapsed, this.swarmPlan.recallAt);
+    if (this.swarm.elapsed >= this.swarmPlan.endAt) this.endSwarm();
+  }
+
+  endSwarm() {
+    this.swarm = null;
+    this.agents = [];
+    this.taskElements.forEach((element) => this.markScanned(element, false));
+  }
+
+  markScanned(element, isScanned) {
+    if (element.classList.contains('is-scanned') === isScanned) return;
+    element.classList.toggle('is-scanned', isScanned);
+    this.repaintForTransition();
+  }
+
+  /** Swarm pose in viewport coordinates; also colours the word once it has been read. */
+  poseFor(index, home) {
+    const documentHome = { x: home.x, y: home.y + window.scrollY };
+    const pose = agentPose(this.swarmPlan, index, this.swarm.elapsed, documentHome);
+    this.markScanned(this.taskElements[index], pose.isDone);
+    return { ...pose, y: pose.y - window.scrollY };
+  }
+
+  animateAgents(delta) {
+    if (!this.swarm) return;
+    this.agents = this.agents.map((agent, index) => {
+      if (index === this.leadIndex) return agent;
+      const pose = this.poseFor(index, this.lead);
+      const target = { ...pose, size: this.agentSize * pose.scale, gaze: LOOK_DOWN };
+      return stepBody(agent, target, delta, 7);
+    });
+  }
+
+  /** Lowers the resolution step by step on devices that cannot keep up. */
+  adaptQuality(delta) {
+    this.slowFrames = delta > SLOW_FRAME_SECONDS ? this.slowFrames + 1 : 0;
+    if (this.slowFrames < 20) return;
+    this.renderer.reduceQuality();
+    this.slowFrames = 0;
+  }
+
+  draw(delta, now) {
+    const scroll = window.scrollY;
+    if (scroll !== this.paintedScroll || now < this.repaintUntil) {
+      this.painter.paint(scroll);
+      this.renderer.uploadPage(this.painter.canvas);
+      this.paintedScroll = scroll;
+    }
+    const surroundings = this.painter.colorAt(this.lead.x, this.lead.y + scroll);
+    this.bounce = lerpAll(this.bounce, surroundings, this.motion.matches ? 1 : damping(4, delta));
+
+    const agents = this.agents.map((agent, index) => this.dress(agent, index, now));
+    agents.splice(this.leadIndex, 1);
+    this.renderer.render([...agents, this.dress(this.lead, this.leadIndex, now)]);
+  }
+
+  /** Adds everything that only matters for drawing. */
+  dress(body, index, now) {
+    const job = this.swarmPlan?.jobs[index];
+    return {
+      ...body,
+      bounce: this.bounce,
+      openness: this.blink(now + index * 700) * (1 - body.landed * 0.45),
+      beamBottom: job ? job.y + job.height * 1.04 - window.scrollY : body.y,
+    };
+  }
+
+  /** 1 is open; the lids close for a moment every few seconds. */
+  blink(now) {
+    if (this.motion.matches) return 1;
+    const phase = (now % 4600) / 220;
+    return phase < 1 ? Math.abs(phase * 2 - 1) : 1;
+  }
+}
+
+const startDrone = async () => {
+  const canvas = document.querySelector('[data-drone]');
+  const renderer = DroneRenderer.create(canvas);
+  if (!renderer) return;
+  canvas.addEventListener('webglcontextlost', () => { canvas.hidden = true; });
+  await document.fonts.ready;
+  new DronePilot(canvas, renderer).start();
+};
+
+startDrone();
