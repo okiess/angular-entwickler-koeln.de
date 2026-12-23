@@ -7,6 +7,15 @@
   font-stretch: 75% 125%;
   font-display: swap;
 }
+/* Hubot's zero has a crossbar and reads like a theta, so digits come from its sibling Mona Sans. */
+@font-face {
+  font-family: "Hubot Sans";
+  src: url("../fonts/mona-sans-digits.woff2") format("woff2");
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
 @font-face {
   font-family: "Mona Sans";
   src: url("../fonts/mona-sans-latin.woff2") format("woff2");
@@ -240,14 +249,14 @@ a { color: inherit; }
 }
 .fact:first-child { grid-row: 1 / span 2; }
 .fact-value { font-size: 9.3cqi; font-stretch: 125%; }
-.fact:first-child .fact-value { font-size: 25.6cqi; font-stretch: 112.5%; }
+.fact:first-child .fact-value { font-size: 32cqi; font-stretch: 125%; }
 .fact-label {
   margin-top: 0.9em;
   color: var(--ink-soft);
   font-size: clamp(1.0625rem, 1.5vw, 1.75rem);
   line-height: 1.3;
 }
-.facts-section .station { --size: clamp(150px, 20vw, 420px); left: 47%; top: 34%; }
+.facts-section .station { --size: clamp(150px, 20vw, 420px); left: 34%; top: 73%; }
 
 /* ---------- Finale ---------- */
 
@@ -372,7 +381,7 @@ a { color: inherit; }
 
   .facts { grid-template-columns: 1fr; row-gap: 52px; }
   .fact:first-child { grid-row: auto; }
-  .fact:first-child .fact-value { font-size: 47cqi; }
+  .fact:first-child .fact-value { font-size: 56cqi; }
   .fact-value { font-size: 21cqi; }
   .facts-section .station { --size: 31vw; left: 82%; top: 40%; }
   .finale .station { --size: 38vw; left: 74%; top: 67%; }
