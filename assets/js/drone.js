@@ -2,8 +2,10 @@ import { DroneRenderer } from './drone-renderer.js';
 import { createBody, stepBody } from './flight.js';
 import { planJourney, sampleJourney } from './journey.js';
 import { clamp, damping, lerpAll, smoothstep } from './math.js';
+import { cheerPose, curiousTilt } from './mood.js';
 import { PagePainter } from './page-painter.js';
 import { agentPose, celebrationAt, planSwarm } from './swarm.js';
+import { DroneVoice } from './voice.js';
 
 const MAX_PIXEL_RATIO = 2;
 const SLOW_FRAME_SECONDS = 1 / 40;
@@ -31,6 +33,8 @@ class DronePilot {
     this.leadIndex = this.taskElements.findIndex((element) => element.dataset.task === 'lead');
     this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.pointer = { x: 0, y: 0, movedAt: -Infinity };
+    this.voice = new DroneVoice();
+    this.cheeredAt = -Infinity;
     this.held = null;
     this.lead = null;
     this.agents = [];
@@ -62,6 +66,7 @@ class DronePilot {
       relayout();
     });
     window.addEventListener('pointermove', (event) => this.onPointerMove(event), { passive: true });
+    window.addEventListener('click', (event) => this.onClick(event));
     document.documentElement.addEventListener('pointerleave', () => { this.held = null; });
     for (const image of document.images) {
       image.addEventListener('load', () => this.repaintForTransition());
@@ -107,6 +112,21 @@ class DronePilot {
     const zone = event.target instanceof Element ? event.target.closest('[data-pick-up]') : null;
     if (zone !== this.held) this.repaintForTransition();
     this.held = zone;
+    document.documentElement.classList.toggle(
+      'is-touching-drone', this.isTouching(event.clientX, event.clientY),
+    );
+  }
+
+  /** Poking the drone makes it chirp and hop; links keep working as usual. */
+  onClick(event) {
+    const isLink = event.target instanceof Element && event.target.closest('a');
+    if (isLink || this.motion.matches || !this.isTouching(event.clientX, event.clientY)) return;
+    this.cheeredAt = performance.now();
+    this.voice.speak();
+  }
+
+  isTouching(x, y) {
+    return this.lead !== null && Math.hypot(x - this.lead.x, y - this.lead.y) < this.lead.size * 0.36;
   }
 
   repaintForTransition() {
@@ -157,14 +177,21 @@ class DronePilot {
       const pose = this.poseFor(this.leadIndex, station);
       const isWorking = this.swarm.elapsed < this.swarmPlan.recallAt;
       if (isWorking) {
-        return { ...pose, size: this.agentSize * LEAD_SCALE, gaze: this.swarmGaze() };
+        return {
+          ...pose, size: this.agentSize * LEAD_SCALE, gaze: this.swarmGaze(), joy: this.swarmJoy(pose),
+        };
       }
     }
     if (this.held) {
       const { x, y } = this.pointer;
-      return { x, y, size: sample.size * HELD_SCALE, gaze: [0, 0] };
+      return { x, y, size: sample.size * HELD_SCALE, gaze: LOOK_AHEAD, joy: this.cheer(now).joy };
     }
-    return { ...station, gaze };
+    return {
+      ...station,
+      gaze,
+      joy: this.cheer(now).joy,
+      tilt: curiousTilt(now / 1000) * (1 - sample.landed),
+    };
   }
 
   gazeAtPointer() {
@@ -210,6 +237,15 @@ class DronePilot {
     return this.celebration() > 0 ? LOOK_AHEAD : LOOK_DOWN;
   }
 
+  /** An agent smiles as soon as its own word is done. */
+  swarmJoy({ isDone }) {
+    return isDone ? 1 : 0;
+  }
+
+  cheer(now) {
+    return cheerPose((now - this.cheeredAt) / 1000);
+  }
+
   toggle(element, className, isActive) {
     if (element.classList.contains(className) === isActive) return;
     element.classList.toggle(className, isActive);
@@ -229,7 +265,7 @@ class DronePilot {
     this.agents = this.agents.map((agent, index) => {
       if (index === this.leadIndex) return agent;
       const pose = this.poseFor(index, this.lead);
-      const target = { ...pose, size: this.agentSize * pose.scale, gaze: this.swarmGaze() };
+      const target = { ...pose, size: this.agentSize * pose.scale, gaze: this.swarmGaze(), joy: this.swarmJoy(pose) };
       return stepBody(agent, target, delta, 7);
     });
   }
@@ -260,13 +296,24 @@ class DronePilot {
   /** Adds everything that only matters for drawing. */
   dress(body, index, now) {
     const job = this.swarmPlan?.jobs[index];
+    const { height, turn } = index === this.leadIndex ? this.cheer(now) : cheerPose(-1);
     return {
       ...body,
+      y: body.y - height * body.size * 0.16,
+      time: this.motion.matches ? 0 : now / 1000 + index * 1.7,
       bounce: this.bounce,
-      spin: smoothstep(this.celebration()) * Math.PI * 2,
-      openness: this.blink(now + index * 700) * (1 - body.landed * 0.45),
+      spin: smoothstep(this.celebration()) * Math.PI * 2 + turn,
+      // Smiling eyes stay open, otherwise both lids would cross.
+      openness: Math.max(
+        body.joy, this.blink(now + index * 700) * (1 - body.landed * this.sleepiness(now)),
+      ),
       beamBottom: job ? job.y + job.height * 1.04 - window.scrollY : body.y,
     };
+  }
+
+  /** Parked, the drone dozes off; a moving mouse makes it peek. */
+  sleepiness(now) {
+    return now - this.pointer.movedAt < ATTENTION_MS ? 0.45 : 0.985 + Math.sin(now * 0.0016) * 0.015;
   }
 
   /** 1 is open; the lids close for a moment every few seconds. */

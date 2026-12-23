@@ -73,6 +73,7 @@ a { color: inherit; }
   visibility: hidden;
 }
 .drone.is-ready { visibility: visible; }
+.is-touching-drone body { cursor: pointer; }
 
 /* Invisible markers: the drone hovers at their centre and takes their width. */
 .station {

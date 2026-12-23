@@ -50,6 +50,8 @@ in vec3 vColor;
 in vec2 vSurface;
 uniform vec3 uBounce;  // colour of the page section behind the drone
 uniform float uPower;  // 0 parked, 1 flying
+uniform float uJoy;    // 0 calm, 1 happy
+uniform float uTime;   // seconds
 out vec4 outColor;
 ${EYE}
 ${STUDIO}
@@ -69,7 +71,15 @@ void main() {
   // Curving the normal slightly lets reflections run across a facet as a gradient.
   vec3 curved = normalize(normal + vWorld * 0.28);
   color += studio(reflect(view, curved)) * gloss * (fresnel * 0.7 + 0.13);
-  color = mix(color, vColor * 1.15, vSurface.y * mix(0.45, 1.0, uPower));
+  float glow = vSurface.y * mix(0.45, 1.0, uPower);
+  if (vSurface.y > 3.5) {
+    glow = 0.12 + 0.88 * uJoy;
+    color *= 0.35;
+  } else if (vSurface.y > 1.5) {
+    float rhythm = fract(vSurface.y * 7.3);
+    glow = 0.15 + 0.85 * step(0.1, sin(uTime * (2.1 + rhythm * 4.0) + rhythm * 40.0));
+  }
+  color = mix(color, vColor * 1.15, glow);
   outColor = vec4(min(color, 1.0), 1.0);
 }`;
 
@@ -99,6 +109,7 @@ uniform float uScale;
 uniform vec3 uGaze;
 uniform float uPower;
 uniform float uFocus;  // 0 relaxed, 1 scanning
+uniform float uJoy;
 out vec4 outColor;
 ${EYE}
 ${STUDIO}
@@ -136,26 +147,31 @@ void main() {
   float facing = max(dot(-view, normal), 0.0);
   color *= mix(vec3(0.30, 0.52, 0.48), vec3(0.95, 1.0, 0.98), smoothstep(0.0, 0.75, facing));
 
-  // Iris: a segmented ring and a bright point, drawn around the viewing direction.
+  // Big anime eye: a dark pupil in a glowing ring with two catchlights.
   vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uGaze));
   vec3 up = cross(uGaze, side);
   float spread = acos(clamp(dot(normal, uGaze), -1.0, 1.0));
-  float around = atan(dot(normal, up), dot(normal, side));
   float soft = fwidth(spread) * 1.2;
-  float ringRadius = mix(0.50, 0.36, uFocus);
-  float ring = 1.0 - smoothstep(0.026, 0.026 + soft, abs(spread - ringRadius));
-  float gaps = smoothstep(0.10, 0.16, abs(fract(around / 6.2832 * 3.0 + 0.25) - 0.5));
-  float halo = exp(-abs(spread - ringRadius) * 11.0) * 0.38;
-  float point = 1.0 - smoothstep(0.055, 0.055 + soft, spread);
+  float pupilRadius = mix(0.40, 0.24, uFocus) + 0.05 * uJoy;
+  float ringRadius = pupilRadius + 0.075;
+  float pupil = 1.0 - smoothstep(pupilRadius, pupilRadius + soft, spread);
+  float ring = 1.0 - smoothstep(0.045, 0.045 + soft, abs(spread - ringRadius));
+  float halo = exp(-abs(spread - ringRadius) * 10.0) * 0.4;
   vec3 light = vec3(1.0, 0.10, 0.52);
-  float glow = mix(0.35, 1.0, uPower);
+  float glow = mix(0.4, 1.0, uPower);
+  // The lower half of the pupil glows softly, which gives the eye its depth.
+  vec2 inPupil = vec2(dot(normal, side), dot(normal, up)) / sin(pupilRadius);
+  vec3 depth = mix(vec3(0.01, 0.09, 0.085), vec3(0.45, 0.04, 0.27), smoothstep(0.1, -1.0, inPupil.y));
   color = mix(color, light, halo * glow);
-  color = mix(color, mix(light, vec3(1.0), 0.15), max(ring * gaps, point) * glow);
+  color = mix(color, depth, pupil * 0.93);
+  color = mix(color, light, ring * glow);
+  float sparkle = 1.0 - smoothstep(0.27, 0.27 + soft * 3.0, length(inPupil - vec2(-0.36, 0.42)));
+  sparkle = max(sparkle, 1.0 - smoothstep(0.13, 0.13 + soft * 3.0, length(inPupil - vec2(0.38, -0.36))));
 
   float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 4.0);
   vec3 reflected = reflect(view, normal);
   color = mix(color, studio(reflected), min(fresnel, 0.85));
-  color += smoothstep(0.93, 0.965, dot(reflected, normalize(vec3(-0.45, 0.75, 0.55)))) * 0.85;
+  color = mix(color, vec3(1.0), sparkle);
   outColor = vec4(min(color, 1.0), 1.0);
 }`;
 

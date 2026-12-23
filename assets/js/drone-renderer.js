@@ -1,20 +1,25 @@
 import {
-  DRONE_WIDTH, ROTOR_HUBS, VERTEX_SIZE,
-  buildHull, buildLid, buildOrb, buildRotor, buildRotorDisc,
+  ANTENNA_BASE, DRONE_WIDTH, ROTOR_HUBS, VERTEX_SIZE,
+  buildAntenna, buildHull, buildLid, buildOrb, buildRotor, buildRotorDisc,
 } from './drone-geometry.js';
 import {
   BEAM_FRAGMENT, DISC_FRAGMENT, HULL_FRAGMENT, MESH_VERTEX, ORB_FRAGMENT, OVERLAY_VERTEX,
   SHADOW_FRAGMENT,
 } from './drone-shaders.js';
-import { multiply, rotationX, rotationY, rotationZ, translation } from './math.js';
+import { lerp, multiply, rotationX, rotationY, rotationZ, translation } from './math.js';
 
 const FLOAT_BYTES = 4;
 const ATTRIBUTE_SIZES = [3, 3, 3, 2];
 /** Upper limit for the drawing buffer, so 4K and 5K displays stay fluid. */
 const MAX_PIXELS = 5_000_000;
 const REST_PITCH = 0.36;
-const LID_OPEN = 0.62;
-const LID_CLOSED = -0.02;
+/** Lid positions as angles above (upper lid) or below (lower lid) the middle of the eye. */
+const LID_OPEN = 1.06;
+const LID_CLOSED = -0.3;
+const LOWER_LID_OPEN = 0.95;
+const LOWER_LID_CLOSED = 0.3;
+/** Above the middle of the eye the raised lower lid forms the arc of a manga smile. */
+const LOWER_LID_SMILE = -0.5;
 
 export class DroneRenderer {
   /** Returns null when WebGL2 is unavailable; the page works without the drone. */
@@ -36,6 +41,7 @@ export class DroneRenderer {
     };
     this.meshes = {
       hull: this.createMesh(buildHull()),
+      antenna: this.createMesh(buildAntenna()),
       lid: this.createMesh(buildLid()),
       rotor: this.createMesh(buildRotor()),
       disc: this.createMesh(buildRotorDisc()),
@@ -178,7 +184,7 @@ export class DroneRenderer {
     gl.enable(gl.DEPTH_TEST);
     const [gazeX, gazeY] = drone.gaze;
     const base = multiply(
-      rotationZ(drone.roll),
+      rotationZ(drone.roll + drone.tilt),
       rotationX(REST_PITCH * (1 - drone.landed * 0.5) + drone.pitch - gazeY * 0.22),
       rotationY(gazeX * 0.55 + drone.spin),
     );
@@ -189,14 +195,22 @@ export class DroneRenderer {
     gl.uniform3f(programs.orb.uniforms.uGaze,
       (gazeX * 0.85) / gazeLength, (gazeY * 0.75) / gazeLength, 1 / gazeLength);
     gl.uniform1f(programs.orb.uniforms.uFocus, drone.beam);
+    gl.uniform1f(programs.orb.uniforms.uJoy, drone.joy);
     this.drawMesh(programs.orb, meshes.orb, base);
 
     this.useProgram(programs.hull, drone, power);
     gl.uniform3fv(programs.hull.uniforms.uBounce, drone.bounce);
+    gl.uniform1f(programs.hull.uniforms.uJoy, drone.joy);
+    gl.uniform1f(programs.hull.uniforms.uTime, drone.time);
     this.drawMesh(programs.hull, meshes.hull, base);
-    const lift = LID_CLOSED + (LID_OPEN - LID_CLOSED) * drone.openness + gazeY * 0.12;
+    const lift = lerp(LID_CLOSED, LID_OPEN, drone.openness) + gazeY * 0.12;
     this.drawMesh(programs.hull, meshes.lid, multiply(base, rotationX(-lift)));
-    this.drawMesh(programs.hull, meshes.lid, multiply(base, rotationZ(Math.PI), rotationX(-lift - 0.14)));
+    const relaxed = lerp(LOWER_LID_CLOSED, LOWER_LID_OPEN, drone.openness);
+    const smile = lerp(relaxed, LOWER_LID_SMILE, drone.joy);
+    this.drawMesh(programs.hull, meshes.lid, multiply(base, rotationZ(Math.PI), rotationX(-smile)));
+    this.drawMesh(programs.hull, meshes.antenna, multiply(
+      base, translation(...ANTENNA_BASE), rotationZ(drone.antenna), rotationX(drone.pitch * 1.5),
+    ));
 
     const hubs = ROTOR_HUBS.map((hub, index) => {
       const direction = index % 3 === 0 ? 1 : -1;

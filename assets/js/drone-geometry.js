@@ -8,16 +8,24 @@ const PETROL = [0.035, 0.21, 0.185];
 const MINT = [0.60, 0.79, 0.73];
 const GRAPHITE = [0.05, 0.09, 0.09];
 const MAGENTA = [1, 0.08, 0.5];
+const BLUSH = [1, 0.42, 0.66];
+const WHITE = [0.95, 1, 0.98];
 
-export const ORB_RADIUS = 0.46;
-export const ROTOR_RADIUS = 0.25;
+/** Special glow values: 2 to 3 blinks with its own rhythm, 4 follows the drone's joy. */
+const GLOW_BLINK = 2;
+const GLOW_BLUSH = 4;
+
+export const ORB_RADIUS = 0.52;
+export const ROTOR_RADIUS = 0.215;
 /** Overall width of the model, used to convert a size in pixels to a scale. */
-export const DRONE_WIDTH = 2.57;
-/** Distance from the drone's centre down to the soles of its skids. */
-export const SKID_DEPTH = 0.8;
+export const DRONE_WIDTH = 2.36;
+/** Distance from the drone's centre down to the soles of its feet. */
+export const FOOT_DEPTH = 0.87;
+/** Where the antenna is attached. */
+export const ANTENNA_BASE = [0, 0.72, -0.08];
 
 export const ROTOR_HUBS = [
-  [0.95, 0.14, 0.42], [-0.95, 0.14, 0.42], [0.95, 0.14, -0.42], [-0.95, 0.14, -0.42],
+  [0.88, 0.14, 0.36], [-0.88, 0.14, 0.36], [0.88, 0.14, -0.36], [-0.88, 0.14, -0.36],
 ];
 
 /** Numbers per vertex: position, normal, colour, gloss, glow. */
@@ -47,7 +55,10 @@ class MeshBuilder {
     this.triangle(a, c, d, material);
   }
 
-  /** Revolves a profile of [radius, height, material] points; `place` maps to 3D. */
+  /**
+   * Revolves a profile of [radius, height, material] points; `place` maps to 3D.
+   * A material may be a function of the segment index.
+   */
   revolve(profile, segments, place, offset = 0) {
     for (let i = 0; i < segments; i++) {
       const from = ((i + offset) / segments) * Math.PI * 2;
@@ -55,7 +66,8 @@ class MeshBuilder {
       for (let j = 0; j < profile.length - 1; j++) {
         const [r0, h0, material] = profile[j];
         const [r1, h1] = profile[j + 1];
-        this.quad(place(r0, h0, from), place(r0, h0, to), place(r1, h1, to), place(r1, h1, from), material);
+        this.quad(place(r0, h0, from), place(r0, h0, to), place(r1, h1, to), place(r1, h1, from),
+          typeof material === 'function' ? material(i) : material);
       }
     }
   }
@@ -88,35 +100,39 @@ const aroundZ = (r, z, angle) => [r * Math.cos(angle), r * Math.sin(angle), z];
 const aroundHub = ([x, y, z]) => (r, h, angle) =>
   [x + r * Math.cos(angle), y + h, z + r * Math.sin(angle)];
 
+const COLLAR_SEGMENTS = 12;
+
 const addCollar = (mesh) => {
   const dark = { color: BOTTLE, gloss: 0.75 };
+  // Alternating plates around the eye, like the panels of an astromech dome.
+  const plates = (segment) => ({ color: segment % 3 === 1 ? MINT : PETROL, gloss: 0.8 });
   mesh.revolve([
-    [0.465, 0.1, { color: GRAPHITE, gloss: 0.3 }],
-    [0.475, 0.25, { color: MINT, gloss: 0.8 }],
-    [0.545, 0.33, { color: MAGENTA, glow: 0.9 }],
-    [0.565, 0.32, dark],
-    [0.68, 0.17, { color: PETROL, gloss: 0.8 }],
-    [0.7, -0.12, dark],
-    [0.56, -0.32, { color: GRAPHITE, gloss: 0.4 }],
-    [0.475, -0.26, { color: GRAPHITE, gloss: 0.3 }],
-    [0.465, 0.1],
-  ], 8, aroundZ, 0.5);
+    [0.525, 0.08, { color: GRAPHITE, gloss: 0.3 }],
+    [0.535, 0.23, { color: MINT, gloss: 0.8 }],
+    [0.6, 0.31, { color: MAGENTA, glow: 0.9 }],
+    [0.618, 0.3, plates],
+    [0.745, 0.13, dark],
+    [0.75, -0.14, dark],
+    [0.6, -0.36, { color: GRAPHITE, gloss: 0.4 }],
+    [0.53, -0.28, { color: GRAPHITE, gloss: 0.3 }],
+    [0.525, 0.08],
+  ], COLLAR_SEGMENTS, aroundZ);
 };
 
 const addDuct = (mesh, hub) => {
   mesh.revolve([
-    [0.262, 0.08, { color: MINT, gloss: 0.7 }],
-    [0.3, 0.11, { color: MINT, gloss: 0.7 }],
-    [0.335, 0.055, { color: BOTTLE, gloss: 0.75 }],
-    [0.33, -0.06, { color: PETROL, gloss: 0.6 }],
-    [0.285, -0.1, { color: GRAPHITE, gloss: 0.3 }],
-    [0.262, -0.07, { color: GRAPHITE, gloss: 0.3 }],
-    [0.262, 0.08],
+    [0.225, 0.08, { color: MINT, gloss: 0.7 }],
+    [0.255, 0.115, { color: MINT, gloss: 0.7 }],
+    [0.3, 0.055, { color: BOTTLE, gloss: 0.75 }],
+    [0.295, -0.07, { color: PETROL, gloss: 0.6 }],
+    [0.25, -0.11, { color: GRAPHITE, gloss: 0.3 }],
+    [0.225, -0.07, { color: GRAPHITE, gloss: 0.3 }],
+    [0.225, 0.08],
   ], 16, aroundHub(hub));
 
   const [x, y, z] = hub;
   const strut = { color: GRAPHITE, gloss: 0.4 };
-  mesh.bar([x - 0.27, y - 0.06, z], [x + 0.27, y - 0.06, z], [0.035, 0.03], [0.035, 0.03], strut);
+  mesh.bar([x - 0.235, y - 0.06, z], [x + 0.235, y - 0.06, z], [0.035, 0.03], [0.035, 0.03], strut);
   mesh.bar([x, y - 0.08, z], [x, y + 0.05, z], [0.1, 0.1], [0.07, 0.07], { color: PETROL, gloss: 0.8 });
 };
 
@@ -124,46 +140,58 @@ const addArm = (mesh, [x, y, z]) => {
   const side = Math.sign(x);
   const depth = Math.sign(z);
   mesh.bar(
-    [side * 0.6, 0.04, depth * 0.06], [x - side * 0.2, y - 0.02, z - depth * 0.2],
-    [0.2, 0.17], [0.1, 0.09], { color: PETROL, gloss: 0.8 },
+    [side * 0.64, 0.04, depth * 0.06], [x - side * 0.17, y - 0.02, z - depth * 0.17],
+    [0.2, 0.18], [0.12, 0.1], { color: PETROL, gloss: 0.8 },
   );
-  const front = z + 0.33;
+  const front = z + 0.295;
   if (depth > 0) {
-    mesh.bar([x - 0.07, y, front], [x + 0.07, y, front], [0.03, 0.05], [0.03, 0.05], { color: MAGENTA, glow: 1 });
+    mesh.bar([x - 0.06, y, front], [x + 0.06, y, front], [0.03, 0.05], [0.03, 0.05], { color: MAGENTA, glow: 1 });
   }
 };
 
-/** Small intakes on the diagonal faces of the collar give the hull a sense of scale. */
-const addVents = (mesh) => {
-  for (const angle of [0.25, 0.75, 1.25, 1.75].map((share) => share * Math.PI)) {
-    const [x, y] = [Math.cos(angle), Math.sin(angle)];
-    for (const slot of [-0.07, 0, 0.07]) {
-      const [cx, cy] = [x * 0.572 - y * slot, y * 0.572 + x * slot];
-      mesh.bar([cx, cy, 0.262], [cx + x * 0.06, cy + y * 0.06, 0.188], [0.034, 0.016], [0.034, 0.016], { color: GRAPHITE, gloss: 0.5 });
+/** Point on the front bevel of the collar; `share` runs from its inner to its outer edge. */
+const onBevel = (angle, share) => {
+  const radius = 0.618 + (0.745 - 0.618) * share;
+  return [radius * Math.cos(angle), radius * Math.sin(angle), 0.312 - 0.17 * share];
+};
+
+/** Manga blush: three slanted strokes per cheek that light up when the drone is happy. */
+const addCheeks = (mesh) => {
+  for (const side of [-1, 1]) {
+    for (const stroke of [-1, 0, 1]) {
+      const angle = -Math.PI / 2 + side * (1.06 + stroke * 0.125);
+      mesh.bar(
+        onBevel(angle - side * 0.03, 0.02), onBevel(angle + side * 0.03, 0.8), [0.04, 0.03], [0.04, 0.03],
+        { color: BLUSH, gloss: 0.2, glow: GLOW_BLUSH },
+      );
     }
   }
+};
+
+/** Status lights above the eye that blink in their own rhythm. */
+const addStatusLights = (mesh) => {
+  [MINT, MAGENTA, WHITE].forEach((color, index) => {
+    const angle = Math.PI / 2 + 0.6 + index * 0.13;
+    mesh.bar(
+      onBevel(angle, 0.38), onBevel(angle, 0.62), [0.045, 0.03], [0.045, 0.03],
+      { color, glow: GLOW_BLINK + index * 0.3 },
+    );
+  });
 };
 
 const addShoulders = (mesh) => {
   for (const side of [-1, 1]) {
-    mesh.bar([side * 0.58, 0.05, 0], [side * 0.8, 0.07, 0], [0.4, 0.44], [0.24, 0.2], { color: MINT, gloss: 0.75 });
-    mesh.bar([side * 0.2, 0.6, -0.1], [side * 0.27, 0.8, -0.42], [0.03, 0.12], [0.014, 0.03], { color: BOTTLE, gloss: 0.6 });
-    mesh.bar([side * 0.27, 0.8, -0.42], [side * 0.272, 0.806, -0.44], [0.022, 0.04], [0.022, 0.04], { color: MAGENTA, glow: 1 });
+    mesh.bar([side * 0.62, 0.05, 0], [side * 0.8, 0.07, 0], [0.42, 0.44], [0.28, 0.24], { color: MINT, gloss: 0.75 });
   }
-  mesh.bar([0, 0.61, 0.16], [0, 0.66, -0.34], [0.5, 0.12], [0.24, 0.08], { color: MINT, gloss: 0.75 });
-  mesh.bar([0, 0.675, 0.08], [0, 0.7, -0.16], [0.14, 0.03], [0.1, 0.02], { color: GRAPHITE, gloss: 0.6 });
-  addVents(mesh);
-  mesh.bar([0, -0.62, 0.16], [0, -0.62, -0.2], [0.3, 0.12], [0.22, 0.1], { color: PETROL, gloss: 0.6 });
+  mesh.bar([0, 0.69, 0.12], [0, 0.71, -0.3], [0.44, 0.1], [0.26, 0.08], { color: MINT, gloss: 0.75 });
 };
 
-const addSkids = (mesh) => {
-  const metal = { color: GRAPHITE, gloss: 0.7 };
+/** Two short legs with chunky feet. */
+const addFeet = (mesh) => {
   for (const side of [-1, 1]) {
-    for (const depth of [-0.14, 0.14]) {
-      mesh.bar([side * 0.34, -0.54, depth], [side * 0.46, -0.77, depth * 1.4], [0.06, 0.06], [0.04, 0.04], metal);
-    }
-    mesh.bar([side * 0.46, -0.78, -0.34], [side * 0.46, -0.78, 0.36], [0.055, 0.04], [0.055, 0.04], metal);
-    mesh.bar([side * 0.46, -0.78, 0.36], [side * 0.46, -0.73, 0.44], [0.055, 0.04], [0.04, 0.03], { color: MINT, gloss: 0.7 });
+    mesh.bar([side * 0.3, -0.62, -0.02], [side * 0.36, -0.78, 0], [0.15, 0.17], [0.13, 0.15], { color: PETROL, gloss: 0.7 });
+    mesh.bar([side * 0.36, -0.82, -0.2], [side * 0.36, -0.82, 0.16], [0.2, 0.1], [0.23, 0.1], { color: MINT, gloss: 0.7 });
+    mesh.bar([side * 0.36, -0.82, 0.16], [side * 0.36, -0.845, 0.28], [0.23, 0.1], [0.17, 0.05], { color: MINT, gloss: 0.7 });
   }
 };
 
@@ -171,7 +199,9 @@ export const buildHull = () => {
   const mesh = new MeshBuilder();
   addCollar(mesh);
   addShoulders(mesh);
-  addSkids(mesh);
+  addFeet(mesh);
+  addCheeks(mesh);
+  addStatusLights(mesh);
   for (const hub of ROTOR_HUBS) {
     addDuct(mesh, hub);
     addArm(mesh, hub);
@@ -182,14 +212,14 @@ export const buildHull = () => {
 /** One eyelid as a faceted sphere patch; it turns around the x axis to blink. */
 export const buildLid = () => {
   const mesh = new MeshBuilder();
-  const radius = 0.485;
+  const radius = 0.542;
   const point = (across, lift) => [
     radius * Math.cos(across),
     radius * Math.sin(across) * Math.sin(lift),
     radius * Math.sin(across) * Math.cos(lift),
   ];
   const columns = 8;
-  const rows = [0, 0.09, 0.45, 0.85, 1.25];
+  const rows = [0, 0.09, 0.45, 0.85, 1.25, 1.7];
   for (let i = 0; i < columns; i++) {
     const [a0, a1] = [i, i + 1].map((step) => Math.PI * (0.08 + (0.84 * step) / columns));
     for (let j = 0; j < rows.length - 1; j++) {
@@ -197,6 +227,22 @@ export const buildLid = () => {
       mesh.quad(point(a0, rows[j]), point(a1, rows[j]), point(a1, rows[j + 1]), point(a0, rows[j + 1]), material);
     }
   }
+  return mesh.build();
+};
+
+/** A springy sprout with a glowing ball at its tip; it sways around its base. */
+export const buildAntenna = () => {
+  const mesh = new MeshBuilder();
+  const joints = [[0, 0, 0], [0.02, 0.12, 0], [0.07, 0.23, 0], [0.15, 0.31, 0]];
+  for (let i = 0; i < joints.length - 1; i++) {
+    const [from, to] = [0.05 - i * 0.01, 0.04 - i * 0.01];
+    mesh.bar(joints[i], joints[i + 1], [from, from], [to, to], { color: BOTTLE, gloss: 0.7 });
+  }
+  const ball = Array.from({ length: 7 }, (_, i) => {
+    const polar = 0.02 + (i / 6) * (Math.PI - 0.04);
+    return [0.075 * Math.sin(polar), 0.075 * Math.cos(polar), { color: MAGENTA, gloss: 0.5, glow: 0.8 }];
+  });
+  mesh.revolve(ball, 10, aroundHub([0.18, 0.36, 0]));
   return mesh.build();
 };
 

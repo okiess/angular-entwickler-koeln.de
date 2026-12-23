@@ -3,13 +3,15 @@ import { test } from 'node:test';
 import { parseClipPolygon } from '../assets/js/clip-polygon.js';
 import { coverCrop } from '../assets/js/cover-crop.js';
 import {
-  DRONE_WIDTH, SKID_DEPTH, VERTEX_SIZE, buildHull, buildLid, buildOrb, buildRotor,
+  DRONE_WIDTH, FOOT_DEPTH, VERTEX_SIZE, buildAntenna, buildHull, buildLid, buildOrb, buildRotor,
 } from '../assets/js/drone-geometry.js';
 import { createBody, stepBody } from '../assets/js/flight.js';
 import { planJourney, sampleJourney } from '../assets/js/journey.js';
 import {
   damping, multiply, rotationX, rotationY, rotationZ, smoothstep, translation,
 } from '../assets/js/math.js';
+import { cheerPose, curiousTilt } from '../assets/js/mood.js';
+import { createPhrase } from '../assets/js/voice.js';
 import { agentPose, celebrationAt, planSwarm } from '../assets/js/swarm.js';
 
 const isClose = (actual, expected, tolerance = 1e-9) =>
@@ -43,7 +45,7 @@ test('rotations undo themselves', () => {
 });
 
 test('all meshes consist of whole triangles with unit normals', () => {
-  for (const mesh of [buildHull(), buildLid(), buildOrb(), buildRotor()]) {
+  for (const mesh of [buildAntenna(), buildHull(), buildLid(), buildOrb(), buildRotor()]) {
     assert.equal(mesh.length % (VERTEX_SIZE * 3), 0);
     let degenerate = 0;
     for (let i = 0; i < mesh.length; i += VERTEX_SIZE) {
@@ -55,11 +57,11 @@ test('all meshes consist of whole triangles with unit normals', () => {
   }
 });
 
-test('the hull matches its declared width and skid depth', () => {
+test('the hull matches its declared width and foot depth', () => {
   const hull = buildHull();
   const axis = (offset) => hull.filter((_, i) => i % VERTEX_SIZE === offset);
   isClose(Math.max(...axis(0)) - Math.min(...axis(0)), DRONE_WIDTH, 0.01);
-  isClose(-Math.min(...axis(1)), SKID_DEPTH, 0.01);
+  isClose(-Math.min(...axis(1)), FOOT_DEPTH, 0.01);
 });
 
 test('the journey starts at the first station and ends at the last', () => {
@@ -128,6 +130,35 @@ test('a flying drone leans into its direction and settles at the target', () => 
   isClose(body.x, 600, 1e-3);
   isClose(body.roll, 0, 1e-3);
   isClose(body.landed, 1, 1e-3);
+});
+
+test('the antenna swings against the movement and comes to rest', () => {
+  const target = { x: 600, y: 0, size: 100, gaze: [0, 0] };
+  let body = stepBody(createBody(), target, 1 / 60);
+  assert.ok(body.antenna > 0);
+  for (let i = 0; i < 600; i++) body = stepBody(body, target, 1 / 60);
+  isClose(body.antenna, 0, 1e-3);
+});
+
+test('the head tilts now and then, to alternating sides', () => {
+  assert.ok(curiousTilt(0.8) > 0);
+  assert.equal(curiousTilt(4), 0);
+  isClose(curiousTilt(6.5 + 0.8), -curiousTilt(0.8));
+});
+
+test('a cheer ends exactly where it began', () => {
+  assert.deepEqual(cheerPose(-1), { height: 0, turn: 0, joy: 0 });
+  assert.deepEqual(cheerPose(1.6), { height: 0, turn: 0, joy: 0 });
+  assert.equal(cheerPose(0.5).joy, 1);
+  isClose(cheerPose(1.5).turn, Math.PI * 2);
+});
+
+test('a phrase is a short sequence of notes that ends on a rising tone', () => {
+  const phrase = createPhrase(() => 0.5);
+  const last = phrase.at(-1);
+  phrase.slice(1).forEach((note, i) => assert.ok(note.start >= phrase[i].start + phrase[i].duration));
+  assert.ok(last.to > last.from);
+  assert.ok(last.start + last.duration < 1.2);
 });
 
 test('clip polygons resolve px and percent coordinates', () => {
